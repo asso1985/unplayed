@@ -19,11 +19,12 @@ jobs:
             server/package-lock.json
             client/package-lock.json
 
-      - name: Build server
+      - name: Build and test server
         working-directory: server
         run: |
           npm ci
           npm run build
+          npm test
 
       - name: Build client
         working-directory: client
