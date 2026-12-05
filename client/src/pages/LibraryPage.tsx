@@ -50,7 +50,13 @@ function Library() {
   );
   const allSelected = albums.length > 0 && selectedIds.length === albums.length;
 
-  const { selecting, clear } = selection;
+  const { selecting, clear, deselect, retain } = selection;
+
+  // A sync can drop albums from the library: forget them, so the bar never shows 0 selected.
+  useEffect(() => {
+    retain(albums.map(a => a.id));
+  }, [albums, retain]);
+
   useEffect(() => {
     if (!selecting) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') clear(); };
@@ -69,14 +75,15 @@ function Library() {
       await api.silenceAlbums(ids);
       const gone = new Set(ids);
       setAlbums(prev => prev.filter(a => !gone.has(a.id)));
-      clear();
+      // Only deselect what was removed: albums tapped while the request ran stay selected.
+      deselect(ids);
       showToast(`✕ Removed ${label}`);
     } catch {
       showToast('Failed to remove albums', 'err');
     } finally {
       setRemoving(false);
     }
-  }, [selectedIds, setAlbums, clear, showToast]);
+  }, [selectedIds, setAlbums, deselect, showToast]);
 
   return (
     <div className="lib-content">

@@ -10,6 +10,10 @@ interface AlbumSelection {
   /** Adds or removes an album. Leaving no album selected exits select mode. */
   toggle: (id: string) => void;
   selectAll: (ids: string[]) => void;
+  /** Removes these albums from the selection, keeping the others. */
+  deselect: (ids: string[]) => void;
+  /** Drops selected albums that are no longer in the library (e.g. after a sync). */
+  retain: (ids: string[]) => void;
   clear: () => void;
 }
 
@@ -32,6 +36,22 @@ export function AlbumSelectionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const selectAll = useCallback((ids: string[]) => setSelected(new Set(ids)), []);
+
+  const deselect = useCallback((ids: string[]) => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      for (const id of ids) next.delete(id);
+      return next.size === prev.size ? prev : next;
+    });
+  }, []);
+
+  const retain = useCallback((ids: string[]) => {
+    const keep = new Set(ids);
+    setSelected(prev => {
+      const next = new Set([...prev].filter(id => keep.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, []);
   const clear = useCallback(() => setSelected(new Set()), []);
 
   const value = useMemo<AlbumSelection>(() => ({
@@ -41,8 +61,10 @@ export function AlbumSelectionProvider({ children }: { children: ReactNode }) {
     startWith,
     toggle,
     selectAll,
+    deselect,
+    retain,
     clear,
-  }), [selected, startWith, toggle, selectAll, clear]);
+  }), [selected, startWith, toggle, selectAll, deselect, retain, clear]);
 
   return <SelectionContext.Provider value={value}>{children}</SelectionContext.Provider>;
 }
