@@ -21,6 +21,12 @@ export default function AlbumCard({ album, settings }: Props) {
   const selecting = selection?.selecting ?? false;
   const selected = selection?.isSelected(album.id) ?? false;
 
+  // Entering select mode closes any open snooze popup: taps no longer reach the
+  // document listener that would close it.
+  useEffect(() => {
+    if (selecting) setSnoozeOpen(false);
+  }, [selecting]);
+
   const handleLongPress = useCallback(() => {
     setSnoozeOpen(false);
     selection?.startWith(album.id);
