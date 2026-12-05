@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "findings"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "Two or three sentences on what this lens found in the change."
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "line", "severity", "title", "detail"],
+        "properties": {
+          "path": { "type": "string", "description": "Repo-relative path of a file changed in the diff." },
+          "line": { "type": "integer", "minimum": 1, "description": "Line in the new version of the file." },
+          "severity": { "type": "string", "enum": ["blocker", "major", "minor"] },
+          "title": { "type": "string", "description": "One-line statement of the problem." },
+          "detail": { "type": "string", "description": "Concrete failure scenario and suggested fix." }
+        }
+      }
+    }
+  }
+}

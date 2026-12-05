@@ -1,0 +1,110 @@
+name: Agent review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: read
+
+jobs:
+  # Decides which lenses apply to this PR, based on the files it touches.
+  plan:
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      lenses: ${{ steps.plan.outputs.lenses }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/review/plan.mjs >> "$GITHUB_OUTPUT"
+
+  # One job per lens. Each one publishes its own check run named review/<lens>.
+  lens:
+    needs: plan
+    if: needs.plan.outputs.lenses != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lens: ${{ fromJSON(needs.plan.outputs.lenses) }}
+    name: lens (${{ matrix.lens }})
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      LENS: ${{ matrix.lens }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Open check run
+        run: node .github/review/check.mjs start
+
+      - name: Prepare diff
+        run: git diff "$BASE_SHA"..."$HEAD_SHA" > /tmp/pr.diff
+
+      - name: Run lens
+        id: run
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "No Claude credentials: add the CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY repository secret." | tee /tmp/lens-error
+            exit 1
+          fi
+          npm install -g @anthropic-ai/claude-code
+          MODEL=$(node .github/review/lens-config.mjs model "$LENS")
+          claude -p "$(cat .github/review/lenses/_common.md .github/review/lenses/$LENS.md)" \
+            --model "$MODEL" \
+            --output-format json \
+            --json-schema "$(cat .github/review/verdict.schema.json)" \
+            --allowedTools "Read,Grep,Glob" \
+            --max-turns 30 \
+            > /tmp/claude-out.json
+
+      - name: Close check run
+        if: always()
+        env:
+          RUN_OUTCOME: ${{ steps.run.outcome }}
+        run: node .github/review/check.mjs finish
+
+  # The only check to mark as required: review/gate.
+  gate:
+    needs: [plan, lens]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      EXPECTED: ${{ needs.plan.outputs.lenses }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node .github/review/check.mjs gate
