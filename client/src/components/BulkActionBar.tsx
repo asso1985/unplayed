@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+
 interface Props {
   count: number;
   busy: boolean;
@@ -5,9 +7,13 @@ interface Props {
   onRemove: () => void;
 }
 
-/** Bottom bar shown in bulk-select mode, on top of the tab bar: Cancel and Remove side by side. */
+/**
+ * Bottom bar shown in bulk-select mode, on top of the tab bar: Cancel and Remove side by side.
+ * Rendered into <body>: iOS Safari clips position:fixed elements to a scrolling ancestor,
+ * and #content scrolls and ends above the tab bar, so inside it the bar is never visible.
+ */
 export default function BulkActionBar({ count, busy, onCancel, onRemove }: Props) {
-  return (
+  return createPortal(
     <div className="bulk-bar" role="toolbar" aria-label="Selected albums">
       <button className="bulk-btn bulk-cancel" onClick={onCancel} disabled={busy}>
         Cancel
@@ -20,6 +26,7 @@ export default function BulkActionBar({ count, busy, onCancel, onRemove }: Props
         )}
         Remove {count}
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 }
