@@ -8,7 +8,7 @@ import LibraryPage from '@/pages/LibraryPage';
 import SettingsPage from '@/pages/SettingsPage';
 
 export default function App() {
-  const { authReady, loadStatus, loadAlbums, showToast } = useApp();
+  const { authReady, loadStatus, loadAlbums } = useApp();
 
   useEffect(() => {
     loadStatus().then(status => {
@@ -16,21 +16,13 @@ export default function App() {
     });
   }, [loadStatus, loadAlbums]);
 
-  // Register SW eagerly on mount for update detection (push also registers, idempotent)
+  // Register the service worker on launch (push registers it too; registering twice is harmless).
+  // New deploys are detected by UpdateBanner, not by service-worker updates: the worker
+  // only handles push and rarely changes.
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.register('/service-worker.js').then(reg => {
-      reg.addEventListener('updatefound', () => {
-        const newSW = reg.installing;
-        if (!newSW) return;
-        newSW.addEventListener('statechange', () => {
-          if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
-            showToast('Update available — tap to refresh', 'ok', () => location.reload());
-          }
-        });
-      });
-    }).catch(() => {});
-  }, [showToast]);
+    navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+  }, []);
 
   if (authReady === null) {
     return (

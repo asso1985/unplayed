@@ -137,6 +137,7 @@ body {
 }
 .notice.push-notice { border-left: 3px solid var(--green); }
 .notice.add-notice  { border-left: 3px solid var(--accent); }
+.notice.update-notice { border-left: 3px solid var(--accent); margin: 14px 14px 0; color: var(--text); }
 .notice-icon { font-size: 18px; flex-shrink: 0; }
 .notice-body { flex: 1; }
 .notice-btn {
