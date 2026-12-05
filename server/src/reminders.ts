@@ -6,12 +6,12 @@ export function daysSince(isoDate: string): number {
   return Math.floor((Date.now() - new Date(isoDate).getTime()) / 86_400_000);
 }
 
-function isSnoozed(album: Album): boolean {
+export function isSnoozed(album: Album): boolean {
   if (!album.snoozedUntil) return false;
   return new Date(album.snoozedUntil) > new Date();
 }
 
-function nextDueReminder(album: Album, reminderDays: number[]): number | null {
+export function nextDueReminder(album: Album, reminderDays: number[]): number | null {
   for (const day of [...reminderDays].sort((a, b) => a - b)) {
     if (album.remindersSent.includes(day)) continue;
     if (daysSince(album.savedAt) >= day) return day;
@@ -19,14 +19,14 @@ function nextDueReminder(album: Album, reminderDays: number[]): number | null {
   return null;
 }
 
-function reminderMessage(dayThreshold: number): { title: string; body: string } {
+export function reminderMessage(dayThreshold: number): { title: string; body: string } {
   if (dayThreshold <= 3)  return { title: '🎵 New save!',      body: 'You liked this a few days ago — ready to listen?' };
   if (dayThreshold <= 7)  return { title: '🎶 Still unheard?', body: "A week since you saved this. Give it a spin." };
   return                         { title: '📀 Long time…',     body: `It's been ${dayThreshold} days. Don't let this one slip away.` };
 }
 
 /** If more than this many albums are due at once, send a single digest instead */
-const DIGEST_THRESHOLD = 2;
+export const DIGEST_THRESHOLD = 2;
 
 export async function runRemindersForUser(userId: string): Promise<{ sent: number; skipped: number }> {
   const albums = db.getAllAlbums(userId);

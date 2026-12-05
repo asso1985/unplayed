@@ -8,7 +8,8 @@
     "start-dev": "DATA_DIR=. npm run start",
     "cron": "node dist/scripts/sync-and-remind.js",
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
-    "migrate": "node dist/scripts/migrate-json.js"
+    "migrate": "node dist/scripts/migrate-json.js",
+    "test": "vitest run"
   },
   "dependencies": {
     "better-sqlite3": "^11.7.0",
@@ -27,7 +28,8 @@
     "@types/node": "^20.14.0",
     "@types/node-cron": "^3.0.11",
     "@types/web-push": "^3.6.3",
-    "ts-node-dev": "^2.0.0"
+    "ts-node-dev": "^2.0.0",
+    "vitest": "^3.2.7"
   },
   "engines": {
     "node": ">=18.0.0"
