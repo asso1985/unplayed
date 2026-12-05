@@ -13,6 +13,7 @@ export function useLongPress(onLongPress: () => void, delay = DEFAULT_DELAY_MS) 
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const start = useRef<{ x: number; y: number } | null>(null);
   const fired = useRef(false);
+  const pointerType = useRef<string>('mouse');
 
   const cancel = useCallback(() => {
     clearTimeout(timer.current);
@@ -20,6 +21,7 @@ export function useLongPress(onLongPress: () => void, delay = DEFAULT_DELAY_MS) 
   }, []);
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
+    pointerType.current = e.pointerType;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     fired.current = false;
     start.current = { x: e.clientX, y: e.clientY };
@@ -47,8 +49,9 @@ export function useLongPress(onLongPress: () => void, delay = DEFAULT_DELAY_MS) 
   }, []);
 
   const onContextMenu = useCallback((e: React.MouseEvent) => {
-    // Android and desktop open a context menu on long press; the long press replaces it.
-    e.preventDefault();
+    // Touch browsers open a context menu on long press; the long press replaces it.
+    // A mouse right-click keeps its normal menu (e.g. "Open in new tab" on Play).
+    if (pointerType.current !== 'mouse') e.preventDefault();
   }, []);
 
   return {
