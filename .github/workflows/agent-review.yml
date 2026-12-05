@@ -82,7 +82,7 @@ jobs:
             --json-schema "$(cat .github/review/verdict.schema.json)" \
             --allowedTools "Read,Grep,Glob" \
             --max-turns 30 \
-            > /tmp/claude-out.json
+            > /tmp/claude-out.json || { echo "Claude Code failed. Output:"; cat /tmp/claude-out.json; exit 1; }
 
       - name: Close check run
         if: always()

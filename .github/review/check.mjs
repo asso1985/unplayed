@@ -57,6 +57,23 @@ function readVerdict() {
   return { verdict, cost: out.total_cost_usd, turns: out.num_turns };
 }
 
+/** Explains why Claude Code exited with an error, from its JSON output if there is one. */
+function claudeFailure() {
+  if (!existsSync('/tmp/claude-out.json')) return null;
+  const raw = readFileSync('/tmp/claude-out.json', 'utf8').trim();
+  if (!raw) return null;
+  try {
+    const out = JSON.parse(raw);
+    const reason = out.subtype === 'error_max_turns'
+      ? `Claude Code hit the turn limit (${out.num_turns ?? '?'} turns).`
+      : `Claude Code ended with "${out.subtype ?? 'error'}".`;
+    const detail = typeof out.result === 'string' && out.result ? `\n\n${out.result.slice(0, 2000)}` : '';
+    return reason + detail;
+  } catch {
+    return `Claude Code failed:\n\n${raw.slice(0, 2000)}`;
+  }
+}
+
 const LEVEL = { blocker: 'failure', major: 'failure', minor: 'warning' };
 
 async function finish() {
@@ -67,7 +84,7 @@ async function finish() {
     ? readVerdict()
     : { error: existsSync('/tmp/lens-error')
         ? readFileSync('/tmp/lens-error', 'utf8').trim()
-        : `The lens step ended with outcome "${process.env.RUN_OUTCOME}".` };
+        : claudeFailure() ?? `The lens step ended with outcome "${process.env.RUN_OUTCOME}".` };
 
   if (error) {
     // A lens that could not run is not a pass: the gate treats this as a failure.
