@@ -30,6 +30,7 @@ export const api = {
 
   snoozeAlbum:  (id: string, days: number) => post(`/api/albums/${id}/snooze`, { days }),
   silenceAlbum: (id: string) => post(`/api/albums/${id}/silence`),
+  silenceAlbums: (ids: string[]) => post<{ ok: boolean; silenced: number }>('/api/albums/silence', { ids }),
 
   saveSettings: (s: { reminderDays: number[]; allowedTypes: string[]; notifyHour: number; timezoneOffset: number }) =>
     post<{ ok: boolean; settings: Settings }>('/api/settings', s),

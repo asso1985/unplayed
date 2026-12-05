@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import type { Album, Settings } from '@/types';
 import { api } from '@/lib/api';
 import { useApp } from '@/hooks/useAppState';
+import { useAlbumSelection } from '@/hooks/useAlbumSelection';
+import { useLongPress } from '@/hooks/useLongPress';
 import SnoozePopup from './SnoozePopup';
 
 interface Props {
@@ -11,9 +13,28 @@ interface Props {
 
 export default function AlbumCard({ album, settings }: Props) {
   const { setAlbums, showToast, provider } = useApp();
+  const selection = useAlbumSelection();
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+
+  const selecting = selection?.selecting ?? false;
+  const selected = selection?.isSelected(album.id) ?? false;
+
+  const handleLongPress = useCallback(() => {
+    setSnoozeOpen(false);
+    selection?.startWith(album.id);
+  }, [selection, album.id]);
+  const longPress = useLongPress(handleLongPress);
+
+  // In select mode a tap toggles the album instead of reaching Play, snooze or dismiss.
+  const handleClickCapture = useCallback((e: React.MouseEvent) => {
+    longPress.onClickCapture(e);
+    if (e.isPropagationStopped() || !selecting) return;
+    e.preventDefault();
+    e.stopPropagation();
+    selection?.toggle(album.id);
+  }, [longPress, selecting, selection, album.id]);
 
   const isDue = (settings.reminderDays ?? []).some(
     d => album.ageDays >= d && !(album.remindersSent ?? []).includes(d)
@@ -62,7 +83,21 @@ export default function AlbumCard({ album, settings }: Props) {
   const toggleSnooze = useCallback(() => setSnoozeOpen(o => !o), []);
 
   return (
-    <div className={`card${removing ? ' removing' : ''}`} id={`card-${album.id}`}>
+    <div
+      className={`card${removing ? ' removing' : ''}${selecting ? ' selecting' : ''}${selected ? ' selected' : ''}`}
+      id={`card-${album.id}`}
+      {...(selection ? { ...longPress, onClickCapture: handleClickCapture } : {})}
+      aria-selected={selecting ? selected : undefined}
+    >
+      {selecting && (
+        <div className="select-check" aria-hidden="true">
+          {selected && (
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <path d="M3.5 8.5l3 3 6-7" />
+            </svg>
+          )}
+        </div>
+      )}
       {album.thumbnail
         ? <img className="thumb" src={album.thumbnail} alt={album.title} loading="lazy" />
         : <div className="thumb-ph">🎵</div>

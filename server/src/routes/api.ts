@@ -193,6 +193,23 @@ router.get('/albums', (req: Request, res: Response) => {
   res.json({ albums, settings: db.getSettings(userId) });
 });
 
+/** Bulk silence: hides the albums from the library and stops their reminders. */
+const MAX_BULK_IDS = 500;
+router.post('/albums/silence', (req: Request, res: Response) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  const { ids } = req.body as { ids?: unknown };
+  if (
+    !Array.isArray(ids) || ids.length === 0 || ids.length > MAX_BULK_IDS ||
+    !ids.every(id => typeof id === 'string' && id.length > 0)
+  ) {
+    res.status(400).json({ error: `ids must be a non-empty array of up to ${MAX_BULK_IDS} album ids` });
+    return;
+  }
+  const silenced = db.silenceAlbums(userId, [...new Set(ids as string[])]);
+  res.json({ ok: true, silenced });
+});
+
 router.post('/albums/:id/silence', (req: Request, res: Response) => {
   const userId = requireUser(req, res);
   if (!userId) return;
