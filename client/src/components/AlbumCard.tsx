@@ -105,7 +105,7 @@ export default function AlbumCard({ album, settings }: Props) {
         </div>
       )}
       {album.thumbnail
-        ? <img className="thumb" src={album.thumbnail} alt={album.title} loading="lazy" />
+        ? <img className="thumb" src={album.thumbnail} alt={album.title} loading="lazy" draggable={false} />
         : <div className="thumb-ph">🎵</div>
       }
       {isDue && <div className="badge badge-due">Due</div>}

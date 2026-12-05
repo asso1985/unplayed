@@ -208,6 +208,9 @@ body {
 .bulk-remove:disabled, .bulk-cancel:disabled { opacity: .5; cursor: default; }
 
 .thumb { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--surf2); }
+/* iOS lifts an <img> out of the page on long press to drag it. Touches on the cover
+   go to the card instead, where the long press enters select mode. */
+.thumb { -webkit-user-drag: none; pointer-events: none; }
 .thumb-ph { width: 100%; aspect-ratio: 1; background: var(--surf2); display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--muted); }
 
 .badge {
