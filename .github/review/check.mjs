@@ -65,7 +65,9 @@ async function finish() {
   const title = LENSES[LENS].title;
   const { verdict, error, cost, turns } = process.env.RUN_OUTCOME === 'success'
     ? readVerdict()
-    : { error: `The lens step ended with outcome "${process.env.RUN_OUTCOME}".` };
+    : { error: existsSync('/tmp/lens-error')
+        ? readFileSync('/tmp/lens-error', 'utf8').trim()
+        : `The lens step ended with outcome "${process.env.RUN_OUTCOME}".` };
 
   if (error) {
     // A lens that could not run is not a pass: the gate treats this as a failure.

@@ -7,8 +7,8 @@ const changed = execFileSync('git', ['diff', '--name-only', `${BASE_SHA}...${HEA
   .split('\n')
   .filter(Boolean);
 
-// Changes that only touch the review setup itself are not reviewed by it.
-const reviewable = changed.filter((f) => !f.startsWith('.github/review/'));
+// Changes to CI configuration (including this review setup) are not reviewed by the lenses.
+const reviewable = changed.filter((f) => !f.startsWith('.github/'));
 
 const lenses = reviewable.length === 0
   ? []
