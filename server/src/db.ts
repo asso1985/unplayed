@@ -290,6 +290,17 @@ export function silenceAlbum(userId: string, id: string): boolean {
   return _silenceAlbum.run(userId, id).changes > 0;
 }
 
+const _silenceAlbums = sqlite.transaction((userId: string, ids: string[]): number => {
+  let changed = 0;
+  for (const id of ids) changed += _silenceAlbum.run(userId, id).changes;
+  return changed;
+});
+
+/** Silences several albums in one transaction. Returns how many rows changed. */
+export function silenceAlbums(userId: string, ids: string[]): number {
+  return _silenceAlbums(userId, ids);
+}
+
 const _snoozeAlbum = sqlite.prepare(
   `UPDATE albums SET snoozed_until = ? WHERE user_id = ? AND id = ?`
 );
