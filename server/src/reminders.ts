@@ -8,7 +8,8 @@ export function daysSince(isoDate: string): number {
 
 function isSnoozed(album: Album): boolean {
   if (!album.snoozedUntil) return false;
-  return new Date(album.snoozedUntil) > new Date();
+  const until = new Date(album.snoozedUntil).getTime();
+  return until < Date.now();
 }
 
 function nextDueReminder(album: Album, reminderDays: number[]): number | null {

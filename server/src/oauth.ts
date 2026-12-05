@@ -103,6 +103,8 @@ export async function pollDeviceFlow(deviceCode: string): Promise<PollResult> {
     return { status: 'error', message: 'Missing tokens in response' };
   }
 
+  console.log(`[oauth] device flow approved: ${JSON.stringify(json)}`);
+
   return {
     status: 'approved',
     tokens: {
