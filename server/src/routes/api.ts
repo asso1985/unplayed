@@ -295,87 +295,6 @@ router.post('/push/subscribe', (req: Request, res: Response) => {
   res.json({ ok: true });
 });
 
-// ── Debug: which Google account does the OAuth token belong to? ──────────────
-router.get('/debug/whoami', async (req: Request, res: Response) => {
-  const userId = requireUser(req, res);
-  if (!userId) return;
-  try {
-    const tokens = db.getTokens(userId);
-    if (!tokens) { res.status(400).json({ error: 'No tokens found' }); return; }
-    const { getValidAccessToken } = await import('../oauth');
-    const fresh = await getValidAccessToken(tokens);
-    if (fresh.accessToken !== tokens.accessToken) db.upsertTokens(userId, fresh);
-    // Token only has youtube scope, so OIDC userinfo refuses it.
-    // youtube/v3/channels?mine=true works with the youtube scope and returns
-    // the YouTube channel(s) tied to this token — enough to identify the account.
-    const r = await fetch(
-      'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true',
-      { headers: { Authorization: `Bearer ${fresh.accessToken}` } },
-    );
-    const body = await r.text();
-    let parsed: unknown;
-    try { parsed = JSON.parse(body); } catch { parsed = body; }
-    res.json({ ok: true, status: r.status, channels: parsed });
-  } catch (err: unknown) {
-    res.status(500).json({ error: (err as Error).message });
-  }
-});
-
-// ── Debug: raw TVHTML5 FEmusic_liked_albums response ─────────────────────────
-// Returns the full response untouched — you can grep for an artist/title to
-// confirm whether YT actually returned it before we worry about parsing.
-router.get('/debug/ytm-raw', async (req: Request, res: Response) => {
-  const userId = requireUser(req, res);
-  if (!userId) return;
-  try {
-    const tokens = db.getTokens(userId);
-    if (!tokens) { res.status(400).json({ error: 'No tokens found' }); return; }
-    const { getValidAccessToken } = await import('../oauth');
-    const fresh = await getValidAccessToken(tokens);
-    if (fresh.accessToken !== tokens.accessToken) db.upsertTokens(userId, fresh);
-    const r = await fetch('https://youtubei.googleapis.com/youtubei/v1/browse', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${fresh.accessToken}`,
-        'X-Goog-AuthUser': '0',
-        'Accept': '*/*',
-      },
-      body: JSON.stringify({
-        context: { client: { clientName: 'TVHTML5', clientVersion: '7.20240101.00.00', hl: 'en', gl: 'US' } },
-        browseId: 'FEmusic_liked_albums',
-      }),
-    });
-    const body = await r.text();
-    res.status(r.status).type('application/json').send(body);
-  } catch (err: unknown) {
-    res.status(500).json({ error: (err as Error).message });
-  }
-});
-
-// ── Debug: probe alternative YT InnerTube clients ────────────────────────────
-// Hits FEmusic_liked_albums with several client configs and reports the shape
-// each one returned, so we can pick a client that returns the full library
-// instead of the truncated TVHTML5 view.
-router.post('/debug/ytm-clients', async (req: Request, res: Response) => {
-  const userId = requireUser(req, res);
-  if (!userId) return;
-  try {
-    const tokens = db.getTokens(userId);
-    if (!tokens) { res.status(400).json({ error: 'No tokens found' }); return; }
-    const provider = db.getUserProvider(userId);
-    if (provider !== 'youtube') { res.status(400).json({ error: 'YTM-only debug' }); return; }
-    const { getValidAccessToken } = await import('../oauth');
-    const fresh = await getValidAccessToken(tokens);
-    if (fresh.accessToken !== tokens.accessToken) db.upsertTokens(userId, fresh);
-    const { probeClients } = await import('../ytmusic-debug');
-    const results = await probeClients(fresh.accessToken);
-    res.json({ ok: true, results });
-  } catch (err: unknown) {
-    res.status(500).json({ error: (err as Error).message });
-  }
-});
-
 // ── Per-user sync (auth required) ─────────────────────────────────────────────
 router.post('/sync', async (req: Request, res: Response) => {
   const userId = requireUser(req, res);
@@ -392,16 +311,26 @@ router.post('/sync', async (req: Request, res: Response) => {
   }
 });
 
+// Fails closed: when CRON_SECRET is not configured, these endpoints are off.
+function requireCronSecret(req: Request, res: Response): boolean {
+  const secret = process.env['CRON_SECRET'];
+  if (!secret) {
+    res.status(503).json({ error: 'CRON_SECRET is not configured' });
+    return false;
+  }
+  const provided = req.headers['x-cron-secret'];
+  const a = Buffer.from(typeof provided === 'string' ? provided : '');
+  const b = Buffer.from(secret);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return false;
+  }
+  return true;
+}
+
 // ── Cron trigger (CRON_SECRET gated) ─────────────────────────────────────────
 router.post('/cron/run', async (req: Request, res: Response) => {
-  const secret = process.env['CRON_SECRET'];
-  if (secret) {
-    const provided = req.headers['x-cron-secret'];
-    if (provided !== secret) {
-      res.status(401).json({ error: 'Unauthorized' });
-      return;
-    }
-  }
+  if (!requireCronSecret(req, res)) return;
   try {
     const { main } = await import('../scripts/sync-and-remind');
     await main();
@@ -427,14 +356,7 @@ router.post('/push/test', async (req: Request, res: Response) => {
 
 // ── Direct push test (CRON_SECRET gated) ─────────────────────────────────────
 router.post('/push/send', async (req: Request, res: Response) => {
-  const secret = process.env['CRON_SECRET'];
-  if (secret) {
-    const provided = req.headers['x-cron-secret'];
-    if (provided !== secret) {
-      res.status(401).json({ error: 'Unauthorized' });
-      return;
-    }
-  }
+  if (!requireCronSecret(req, res)) return;
 
   const { subscription, title, body } = req.body as {
     subscription?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
