@@ -34,13 +34,6 @@ export interface SyncResult {
     releaseType: string;
     status: 'added' | 'exists' | 'filtered-type';
   }>;
-  ytmDebug?: {
-    pages: number;
-    itemsPerPage: number[];
-    lastPageRootKeys: string[];
-    lastPageGridKeys: string[];
-    lastPageHadGrid: boolean;
-  };
 }
 
 export async function syncUser(user: SyncUser): Promise<SyncResult> {
@@ -57,14 +50,11 @@ export async function syncUser(user: SyncUser): Promise<SyncResult> {
   }
 
   // Fetch library (provider-aware)
-  let ytmDebug: SyncResult['ytmDebug'];
   let fetched: YTMAlbum[] | SpotifyAlbum[];
   if (user.provider === 'spotify') {
     fetched = await getSpotifyLibraryAlbums(tokens.accessToken);
   } else {
-    const result = await getYTMLibraryAlbums(tokens.accessToken);
-    fetched = result.albums;
-    ytmDebug = result.debug;
+    fetched = await getYTMLibraryAlbums(tokens.accessToken);
   }
 
   const settings = db.getSettings(user.id);
@@ -104,7 +94,7 @@ export async function syncUser(user: SyncUser): Promise<SyncResult> {
 
   db.setLastSync(user.id, new Date().toISOString());
   console.log(`  ✓ Sync [${user.provider}] — ${added} new, ${fetched.length} total in library`);
-  return { added, fetchedCount: fetched.length, items, ytmDebug };
+  return { added, fetchedCount: fetched.length, items };
 }
 
 async function main() {
