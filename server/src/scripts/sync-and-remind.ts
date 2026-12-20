@@ -24,6 +24,9 @@ interface SyncUser {
 export interface SyncResult {
   added: number;
   fetchedCount: number;
+  /** which YouTube Music client served the library, and whether every page was read */
+  source: string;
+  complete: boolean;
   items: Array<{
     id: string;
     title: string;
@@ -44,7 +47,8 @@ export async function syncUser(user: SyncUser): Promise<SyncResult> {
     tokens = fresh;
   }
 
-  const fetched = await getYTMLibraryAlbums(tokens.accessToken);
+  const library = await getYTMLibraryAlbums(tokens.accessToken);
+  const fetched = library.albums;
 
   const settings = db.getSettings(user.id);
   const items: SyncResult['items'] = [];
@@ -81,8 +85,9 @@ export async function syncUser(user: SyncUser): Promise<SyncResult> {
   }
 
   db.setLastSync(user.id, new Date().toISOString());
-  console.log(`  ✓ Sync — ${added} new, ${fetched.length} total in library`);
-  return { added, fetchedCount: fetched.length, items };
+  console.log(`  ✓ Sync — ${added} new, ${fetched.length} total in library ` +
+    `(${library.client}, ${library.pages} page(s)${library.complete ? '' : ', incomplete'})`);
+  return { added, fetchedCount: fetched.length, source: library.client, complete: library.complete, items };
 }
 
 async function main() {
