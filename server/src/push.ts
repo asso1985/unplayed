@@ -68,10 +68,7 @@ export async function sendPush(
     return;
   }
 
-  const provider = db.getUserProvider(userId);
-  const url = provider === 'spotify'
-    ? `https://open.spotify.com/album/${album.id}`
-    : `https://music.youtube.com/browse/${album.id}`;
+  const url = `https://music.youtube.com/browse/${album.id}`;
 
   const payload = JSON.stringify({
     title,

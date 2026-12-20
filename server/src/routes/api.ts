@@ -3,7 +3,6 @@ import crypto from 'crypto';
 import * as db from '../db';
 import { daysSince } from '../reminders';
 import { startDeviceFlow, pollDeviceFlow } from '../oauth';
-import { getSpotifyAuthUrl, exchangeCode } from '../spotify';
 
 export const router = Router();
 
@@ -24,14 +23,12 @@ router.get('/status', (req: Request, res: Response) => {
   const count = userId ? db.albumCount(userId) : 0;
   const users = userId ? db.getAllUsersWithTokens() : [];
   const lastSync = users.find(u => u.id === userId)?.lastSync ?? null;
-  const provider = userId ? db.getUserProvider(userId) : null;
 
   res.json({
     authReady:  hasTokens,
     albumCount: count,
     lastSync,
     pushKey:    process.env['VAPID_PUBLIC_KEY'] ?? '',
-    provider,
   });
 });
 
@@ -62,7 +59,7 @@ router.post('/auth/poll', async (req: Request, res: Response) => {
       if (result.status === 'approved') {
         let userId = req.userId;
         if (!userId) {
-          userId = db.createUser('youtube');
+          userId = db.createUser();
           db.linkSessionToUser(req.sessionId, userId);
           req.userId = userId;
         }
@@ -75,18 +72,6 @@ router.post('/auth/poll', async (req: Request, res: Response) => {
       });
     } catch (err: unknown) {
       res.status(500).json({ error: (err as Error).message });
-    }
-
-  } else if (session?.oauthState) {
-    // ── Spotify callback flow — check if callback has completed ─────────────
-    if (new Date() > new Date(session.oauthExpiresAt!)) {
-      db.clearOAuthState(req.sessionId);
-      res.json({ status: 'expired' });
-    } else if (session.userId) {
-      db.clearOAuthState(req.sessionId);
-      res.json({ status: 'approved' });
-    } else {
-      res.json({ status: 'pending' });
     }
 
   } else {
@@ -106,75 +91,9 @@ router.delete('/auth', (req: Request, res: Response) => {
   db.unlinkSession(req.sessionId);
   // Clear any in-progress auth state
   db.setDeviceCode(req.sessionId, null);
-  db.clearOAuthState(req.sessionId);
   // Delete the user record (no FK references remain)
   db.deleteUser(userId);
   res.json({ ok: true });
-});
-
-// ── Spotify OAuth ─────────────────────────────────────────────────────────────
-
-router.get('/auth/spotify/start', (req: Request, res: Response) => {
-  try {
-    const state = crypto.randomBytes(16).toString('hex');
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-    db.setOAuthState(req.sessionId, state, expiresAt);
-    res.redirect(getSpotifyAuthUrl(state));
-  } catch (err: unknown) {
-    res.status(500).send(`<html><body><p>Error: ${(err as Error).message}</p></body></html>`);
-  }
-});
-
-const CLOSE_POPUP_HTML = `<!DOCTYPE html>
-<html>
-<head><title>Connected</title>
-<style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#0a0a0f;color:#fff;}</style>
-</head>
-<body>
-<div style="text-align:center">
-  <p style="font-size:1.2rem">✓ Spotify connected!</p>
-  <p style="color:#aaa;font-size:0.85rem">You can close this window.</p>
-</div>
-<script>setTimeout(()=>window.close(),1000);</script>
-</body>
-</html>`;
-
-router.get('/auth/spotify/callback', async (req: Request, res: Response) => {
-  const { code, state, error } = req.query as Record<string, string>;
-
-  if (error) {
-    res.send(`<html><body><p>Spotify auth denied: ${error}</p><script>setTimeout(()=>window.close(),3000)</script></body></html>`);
-    return;
-  }
-
-  const session = db.getSession(req.sessionId);
-
-  if (!session?.oauthState || session.oauthState !== state) {
-    res.status(400).send('<html><body><p>Invalid state parameter.</p></body></html>');
-    return;
-  }
-
-  if (new Date() > new Date(session.oauthExpiresAt!)) {
-    db.clearOAuthState(req.sessionId);
-    res.status(400).send('<html><body><p>Auth flow expired. Please try again.</p></body></html>');
-    return;
-  }
-
-  try {
-    const tokens = await exchangeCode(code!);
-    let userId = req.userId;
-    if (!userId) {
-      userId = db.createUser('spotify');
-      db.linkSessionToUser(req.sessionId, userId);
-      req.userId = userId;
-    }
-    db.upsertTokens(userId, tokens);
-    // Keep oauthState set — poll endpoint uses its presence to detect Spotify flow,
-    // and checks session.userId to determine approval. It clears state on 'approved'.
-    res.send(CLOSE_POPUP_HTML);
-  } catch (err: unknown) {
-    res.status(500).send(`<html><body><p>Error: ${(err as Error).message}</p><script>setTimeout(()=>window.close(),5000)</script></body></html>`);
-  }
 });
 
 // ── Albums ────────────────────────────────────────────────────────────────────

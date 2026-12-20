@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
-import type { Album, Settings, StatusResponse, Provider, BeforeInstallPromptEvent } from '@/types';
+import type { Album, Settings, StatusResponse, BeforeInstallPromptEvent } from '@/types';
 import { api } from '@/lib/api';
 import { ensurePushSubscription } from '@/lib/push';
 
@@ -9,7 +9,6 @@ interface AppState {
   authReady: boolean | null;
   lastSync: string | null;
   vapidKey: string;
-  provider: Provider | null;
   albums: Album[];
   settings: Settings;
   syncing: boolean;
@@ -40,7 +39,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState<boolean | null>(null);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [vapidKey, setVapidKey] = useState('');
-  const [provider, setProvider] = useState<Provider | null>(null);
   const [albums, setAlbums] = useState<Album[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [syncing, setSyncing] = useState(false);
@@ -57,7 +55,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const loadStatus = useCallback(async () => {
     const status = await api.getStatus();
     
-    setProvider(status.provider);
     setAuthReady(status.authReady);
     setLastSync(status.lastSync);
     setVapidKey(status.pushKey);
@@ -85,7 +82,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppContext.Provider value={{
-      authReady, lastSync, vapidKey, provider,
+      authReady, lastSync, vapidKey,
       albums, settings, syncing, toast, deferredInstall,
       showToast, loadStatus, loadAlbums,
       setAlbums, setSettings, setAuthReady, setLastSync, setSyncing, setDeferredInstall,

@@ -1,9 +1,8 @@
 export type ReleaseType = 'Album' | 'EP' | 'Single' | 'Unknown';
-export type Provider = 'youtube' | 'spotify';
 
 
 export interface Album {
-  id: string;           // YTM browseId / Spotify album ID
+  id: string;           // YTM browseId
   title: string;
   artist: string;
   year: string;

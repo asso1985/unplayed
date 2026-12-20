@@ -4,11 +4,11 @@ import { api } from '@/lib/api';
 import Flex from '@/components/Flex';
 import LogoMark from '@/components/LogoMark';
 
-type Step = 'choose' | 'ytm' | 'ytm-code' | 'spotify-connecting';
+type Step = 'ytm' | 'ytm-code';
 
 export default function SetupPage() {
   const { loadStatus, loadAlbums, showToast, setSyncing } = useApp();
-  const [step, setStep] = useState<Step>('choose');
+  const [step, setStep] = useState<Step>('ytm');
   const [loading, setLoading] = useState(false);
   const [userCode, setUserCode] = useState('');
   const [expiryMin, setExpiryMin] = useState(10);
@@ -41,7 +41,7 @@ export default function SetupPage() {
         } else if (result.status === 'expired') {
           clearInterval(pollRef.current);
           showToast('Code expired — try again', 'err');
-          setStep('choose');
+          setStep('ytm');
         }
       } catch { /* ignore poll errors */ }
     }, interval * 1000);
@@ -62,12 +62,6 @@ export default function SetupPage() {
     }
   }, [showToast, startPolling]);
 
-  const handleSpotify = useCallback(() => {
-    window.open('/api/auth/spotify/start', 'spotify_auth', 'width=500,height=750,noopener');
-    setStep('spotify-connecting');
-    startPolling(5);
-  }, [startPolling]);
-
   return (
     <div id="app">
       <header id="header">
@@ -79,27 +73,10 @@ export default function SetupPage() {
         <div className="page active">
           <Flex direction="column" align="center" justify="center" className="setup-wrap">
             <LogoMark size={76} className="setup-icon" />
-            <h1 className="setup-title">Connect your music</h1>
+            <h1 className="setup-title">Connect YouTube Music</h1>
             <p className="setup-sub">
-              Choose the service where you save albums.<br />No passwords stored. Ever.
+              Sign in with the Google account where you like albums.<br />No passwords stored. Ever.
             </p>
-
-            {step === 'choose' && (
-              <div className="setup-card">
-                <h3>Get started</h3>
-                <Flex direction="column" gap={12} style={{ width: '100%' }}>
-                  <button className="btn-main btn-spotify" onClick={handleSpotify}>
-                    Spotify
-                  </button>
-                  <p style={{ fontSize: '11px', color: 'var(--muted)', margin: '-4px 0 0', textAlign: 'center', lineHeight: 1.5 }}>
-                    Requires an active Spotify Premium subscription
-                  </p>
-                  <button className="btn-main btn-ytm" onClick={() => setStep('ytm')}>
-                    YouTube Music
-                  </button>
-                </Flex>
-              </div>
-            )}
 
             {step === 'ytm' && (
               <div className="setup-card">
@@ -109,12 +86,9 @@ export default function SetupPage() {
                   <li>Visit <a href="https://google.com/device" target="_blank" rel="noopener noreferrer">google.com/device</a> on any device</li>
                   <li>Enter the code and sign in with your Google account</li>
                 </ol>
-                <Flex gap={10}>
-                  <button className="btn-main" style={{ flex: 1 }} onClick={handleYTMStart} disabled={loading}>
-                    {loading ? <><span className="spin"></span> Starting…</> : 'Get login code'}
-                  </button>
-                  <button className="btn-back" onClick={() => setStep('choose')}>←</button>
-                </Flex>
+                <button className="btn-main" onClick={handleYTMStart} disabled={loading}>
+                  {loading ? <><span className="spin"></span> Starting…</> : 'Get login code'}
+                </button>
               </div>
             )}
 
@@ -136,26 +110,6 @@ export default function SetupPage() {
               </div>
             )}
 
-            {step === 'spotify-connecting' && (
-              <div className="setup-card">
-                <h3>Complete sign-in in the popup</h3>
-                <div className="code-block">
-                  <div className="pulse-ring" />
-                  <span className="code-hint">Waiting for Spotify sign-in{dots}</span>
-                </div>
-                <p style={{ fontFamily: "'DM Mono', monospace", fontSize: '10px', color: 'var(--muted)', lineHeight: '1.8' }}>
-                  A Spotify sign-in window should have opened.{' '}
-                  If not,{' '}
-                  <button
-                    onClick={handleSpotify}
-                    style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', padding: 0, font: 'inherit', textDecoration: 'underline' }}
-                  >
-                    click here
-                  </button>
-                  {' '}to try again.
-                </p>
-              </div>
-            )}
           </Flex>
         </div>
       </div>
