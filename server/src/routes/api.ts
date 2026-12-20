@@ -58,7 +58,8 @@ router.post('/auth/poll', async (req: Request, res: Response) => {
       const result = await pollDeviceFlow(session.deviceCode);
       if (result.status === 'approved') {
         let userId = req.userId;
-        if (!userId) {
+        // A session still linked to a leftover Spotify user gets a fresh YouTube user.
+        if (!userId || !db.isYouTubeUser(userId)) {
           userId = db.createUser();
           db.linkSessionToUser(req.sessionId, userId);
           req.userId = userId;

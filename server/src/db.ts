@@ -147,6 +147,14 @@ export function getAllUsersWithTokens(): UserWithTokens[] {
   }));
 }
 
+const _isYouTubeUser = sqlite.prepare(
+  `SELECT 1 FROM users WHERE id = ? AND provider = 'youtube'`
+);
+
+export function isYouTubeUser(userId: string): boolean {
+  return _isYouTubeUser.get(userId) !== undefined;
+}
+
 const _setLastSync = sqlite.prepare(
   `UPDATE users SET last_sync = ? WHERE id = ?`
 );
@@ -157,9 +165,14 @@ export function setLastSync(userId: string, iso: string): void {
 
 // ── Tokens ─────────────────────────────────────────────────────────────────────
 
-const _getTokens = sqlite.prepare(
-  `SELECT access_token, refresh_token, expires_at FROM tokens WHERE user_id = ?`
-);
+// Only YouTube Music accounts count as connected. Users left over from the
+// removed Spotify integration (provider = 'spotify') read as having no tokens,
+// so the app sends them back to setup instead of showing a dead library.
+const _getTokens = sqlite.prepare(`
+  SELECT t.access_token, t.refresh_token, t.expires_at
+  FROM tokens t JOIN users u ON u.id = t.user_id
+  WHERE t.user_id = ? AND u.provider = 'youtube'
+`);
 
 export function getTokens(userId: string): OAuthTokens | null {
   const row = _getTokens.get(userId) as {
