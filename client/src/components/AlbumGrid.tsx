@@ -7,7 +7,7 @@ interface Props {
 }
 
 export default function AlbumGrid({ albums: propAlbums }: Props) {
-  const { albums: ctxAlbums, settings, provider, syncing } = useApp();
+  const { albums: ctxAlbums, settings, syncing } = useApp();
   const albums = propAlbums ?? ctxAlbums;
 
   if (!albums.length) {
@@ -26,7 +26,7 @@ export default function AlbumGrid({ albums: propAlbums }: Props) {
         <div className="empty">
           <div className="empty-ico">🎵</div>
           <h3>No albums yet</h3>
-          <p>Save albums in {provider === 'spotify' ? 'Spotify' : 'YouTube Music'}.<br />They'll show up here after the next sync.</p>
+          <p>Like albums in YouTube Music.<br />They'll show up here after the next sync.</p>
         </div>
       </div>
     );

@@ -2,25 +2,22 @@
  * sync-and-remind.ts
  * Run by cron every 6 hours (in-process via node-cron).
  * Iterates all users with OAuth tokens:
- *   1. Auto-refreshes each user's access token (provider-aware)
- *   2. Pulls latest saved albums (YouTube Music or Spotify)
+ *   1. Auto-refreshes each user's access token
+ *   2. Pulls latest liked albums from YouTube Music
  *   3. Adds new ones to the DB (filtered by allowedTypes)
  *   4. Fires any due push notifications
  */
 import * as db from '../db';
-import { getLibraryAlbums as getYTMLibraryAlbums, type YTMAlbum } from '../ytmusic';
-import { getSpotifyLibraryAlbums, getValidSpotifyToken, type SpotifyAlbum } from '../spotify';
+import { getLibraryAlbums as getYTMLibraryAlbums } from '../ytmusic';
 import { initPush, sendPush } from '../push';
 import { runRemindersForUser } from '../reminders';
 import { getValidAccessToken } from '../oauth';
 import { Album } from '../types';
 import type { OAuthTokens } from '../oauth';
-import type { Provider } from '../types';
 
 interface SyncUser {
   id: string;
   lastSync: string | null;
-  provider: Provider;
   tokens: OAuthTokens;
 }
 
@@ -37,11 +34,9 @@ export interface SyncResult {
 }
 
 export async function syncUser(user: SyncUser): Promise<SyncResult> {
-  // Auto-refresh token if expiring soon (provider-aware)
+  // Auto-refresh token if expiring soon
   let tokens = user.tokens;
-  const fresh = user.provider === 'spotify'
-    ? await getValidSpotifyToken(tokens)
-    : await getValidAccessToken(tokens);
+  const fresh = await getValidAccessToken(tokens);
 
   if (fresh.accessToken !== tokens.accessToken) {
     db.upsertTokens(user.id, fresh);
@@ -49,21 +44,14 @@ export async function syncUser(user: SyncUser): Promise<SyncResult> {
     tokens = fresh;
   }
 
-  // Fetch library (provider-aware)
-  let fetched: YTMAlbum[] | SpotifyAlbum[];
-  if (user.provider === 'spotify') {
-    fetched = await getSpotifyLibraryAlbums(tokens.accessToken);
-  } else {
-    fetched = await getYTMLibraryAlbums(tokens.accessToken);
-  }
+  const fetched = await getYTMLibraryAlbums(tokens.accessToken);
 
   const settings = db.getSettings(user.id);
   const items: SyncResult['items'] = [];
   let added = 0;
 
   for (const item of fetched) {
-    // Both YTMAlbum and SpotifyAlbum expose: id (or browseId), title, artist, year, thumbnail, releaseType
-    const albumId = 'browseId' in item ? item.browseId : item.id;
+    const albumId = item.browseId;
 
     if (db.albumExists(user.id, albumId)) {
       items.push({ id: albumId, title: item.title, artist: item.artist, releaseType: item.releaseType, status: 'exists' });
@@ -82,7 +70,7 @@ export async function syncUser(user: SyncUser): Promise<SyncResult> {
       year:          item.year,
       thumbnail:     item.thumbnail,
       releaseType:   item.releaseType,
-      savedAt:       'savedAt' in item ? item.savedAt : new Date().toISOString(),
+      savedAt:       new Date().toISOString(),
       snoozedUntil:  null,
       silenced:      false,
       remindersSent: [],
@@ -93,7 +81,7 @@ export async function syncUser(user: SyncUser): Promise<SyncResult> {
   }
 
   db.setLastSync(user.id, new Date().toISOString());
-  console.log(`  ✓ Sync [${user.provider}] — ${added} new, ${fetched.length} total in library`);
+  console.log(`  ✓ Sync — ${added} new, ${fetched.length} total in library`);
   return { added, fetchedCount: fetched.length, items };
 }
 
@@ -108,7 +96,7 @@ async function main() {
   }
 
   for (const user of users) {
-    console.log(`Processing user ${user.id} [${user.provider}]…`);
+    console.log(`Processing user ${user.id}…`);
     try {
       await syncUser(user);
     } catch (err: unknown) {
